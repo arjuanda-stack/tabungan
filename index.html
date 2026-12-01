@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SakuKu - Aplikasi Tabungan</title>
+<style>
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:#f1f5fb;
+  color:#172554;
+}
+header {
+  background:linear-gradient(135deg,#0757d9,#3286f5);
+  color:white;
+  padding:25px 20px;
+  border-radius:0 0 25px 25px;
+}
+header h2 { margin:0 0 8px; }
+.container {
+  max-width:650px;
+  margin:auto;
+  padding:18px;
+}
+.saldo {
+  background:linear-gradient(135deg,#1769e0,#0750bd);
+  color:white;
+  padding:25px;
+  border-radius:18px;
+  margin-top:18px;
+  box-shadow:0 6px 15px #1769e033;
+}
+.saldo h1 { font-size:30px; margin:12px 0; }
+.actions {
+  display:flex;
+  gap:12px;
+  margin:20px 0;
+}
+button {
+  cursor:pointer;
+  border:0;
+  border-radius:10px;
+  padding:13px;
+  font-weight:bold;
+}
+.actions button { flex:1; color:white; }
+.setor { background:#16a34a; }
+.tarik { background:#e34b4b; }
+.card {
+  background:white;
+  padding:20px;
+  border-radius:16px;
+  margin-bottom:18px;
+  box-shadow:0 3px 12px #00000008;
+}
+input,select {
+  width:100%;
+  padding:13px;
+  border:1px solid #d5dfed;
+  border-radius:9px;
+  margin:8px 0 15px;
+  font-size:15px;
+}
+label { font-weight:bold; font-size:14px; }
+.submit {
+  background:#1769e0;
+  color:white;
+  width:100%;
+}
+table {
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+}
+td,th {
+  padding:12px 5px;
+  border-bottom:1px solid #e5eaf2;
+  text-align:left;
+}
+th { color:#64748b; }
+.masuk { color:#16a34a; font-weight:bold; }
+.keluar { color:#dc2626; font-weight:bold; }
+.receipt {
+  background:#eff6ff;
+  padding:15px;
+  border-radius:12px;
+  margin-top:15px;
+  display:none;
+}
+footer {
+  text-align:center;
+  color:#94a3b8;
+  font-size:12px;
+  padding:20px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h2>👛 SakuKu</h2>
+  <p>Kelola uang, raih impian!</p>
+</header>
+
+<div class="container">
+
+  <div class="saldo">
+    <p>Total Saldo Tabungan</p>
+    <h1 id="saldo">Rp 0</h1>
+    <p>💰 Tabungan Anda</p>
+  </div>
+
+  <div class="actions">
+    <button class="setor" onclick="pilih('Setoran')">
+      + Setor
+    </button>
+    <button class="tarik" onclick="pilih('Penarikan')">
+      − Tarik
+    </button>
+  </div>
+
+  <div class="card">
+    <h3>📝 Form Tabungan</h3>
+
+    <label>Nama Penabung</label>
+    <input type="text" id="nama"
+      placeholder="Masukkan nama lengkap">
+
+    <label>Jenis Transaksi</label>
+    <select id="jenis">
+      <option value="Setoran">Setoran Tabungan</option>
+      <option value="Penarikan">Penarikan Uang</option>
+    </select>
+
+    <label>Tanggal</label>
+    <input type="date" id="tanggal">
+
+    <label>Jumlah Uang (Rp)</label>
+    <input type="number" id="jumlah"
+      placeholder="Contoh: 100000" min="1">
+
+    <label>Metode Transaksi</label>
+    <select id="metode">
+      <option>Tunai</option>
+      <option>Transfer Bank</option>
+      <option>E-Wallet</option>
+    </select>
+
+    <label>Catatan</label>
+    <input type="text" id="catatan"
+      placeholder="Catatan transaksi">
+
+    <button class="submit" onclick="simpan()">
+      💾 Simpan Transaksi
+    </button>
+
+    <div class="receipt" id="receipt">
+      <h3>✅ Transaksi Berhasil!</h3>
+      <div id="detail"></div>
+      <button class="submit" onclick="cetak()">
+        🖨 Cetak Bukti Tabungan
+      </button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>📊 Riwayat Transaksi</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Tanggal</th>
+          <th>Jenis</th>
+          <th>Jumlah</th>
+        </tr>
+      </thead>
+      <tbody id="riwayat"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<footer>
+  SakuKu © 2026 - Aplikasi Tabungan
+</footer>
+
+<script>
+let data = JSON.parse(
+  localStorage.getItem("sakuku_data") || "[]"
+);
+
+let saldo = Number(
+  localStorage.getItem("sakuku_saldo") || 0
+);
+
+let transaksiTerakhir = null;
+
+function rupiah(angka) {
+  return "Rp " + Number(angka).toLocaleString("id-ID");
+}
+
+function tampilkan() {
+  document.getElementById("saldo").innerText =
+    rupiah(saldo);
+
+  let html = "";
+
+  [...data].reverse().forEach(item => {
+    html += `
+      <tr>
+        <td>${item.tanggal}</td>
+        <td>${item.jenis}</td>
+        <td class="${item.jenis === 'Setoran' ? 'masuk' : 'keluar'}">
+          ${item.jenis === 'Setoran' ? '+' : '-'}
+          ${rupiah(item.jumlah)}
+        </td>
+      </tr>
+    `;
+  });
+
+  document.getElementById("riwayat").innerHTML =
+    html || `<tr><td colspan="3">Belum ada transaksi</td></tr>`;
+}
+
+function pilih(jenis) {
+  document.getElementById("jenis").value = jenis;
+  document.getElementById("jenis").scrollIntoView({
+    behavior:"smooth",
+    block:"center"
+  });
+}
+
+function simpan() {
+  const nama = document.getElementById("nama").value.trim();
+  const jenis = document.getElementById("jenis").value;
+  const tanggal = document.getElementById("tanggal").value;
+  const jumlah = Number(document.getElementById("jumlah").value);
+  const metode = document.getElementById("metode").value;
+  const catatan = document.getElementById("catatan").value;
+
+  if (!nama || !tanggal || !jumlah || jumlah <= 0) {
+    alert("Mohon lengkapi semua data dengan benar!");
+    return;
+  }
+
+  if (jenis === "Penarikan" && jumlah > saldo) {
+    alert("Saldo tabungan tidak mencukupi!");
+    return;
+  }
+
+  if (jenis === "Setoran") {
+    saldo += jumlah;
+  } else {
+    saldo -= jumlah;
+  }
+
+  const transaksi = {
+    nama,
+    jenis,
+    tanggal,
+    jumlah,
+    metode,
+    catatan,
+    saldoAkhir: saldo,
+    waktu: new Date().toLocaleString("id-ID")
+  };
+
+  data.push(transaksi);
+  transaksiTerakhir = transaksi;
+
+  localStorage.setItem("sakuku_data", JSON.stringify(data));
+  localStorage.setItem("sakuku_saldo", saldo);
+
+  tampilkan();
+  tampilkanBukti(transaksi);
+
+  document.getElementById("jumlah").value = "";
+  document.getElementById("catatan").value = "";
+
+  alert("Transaksi berhasil disimpan!");
+}
+
+function tampilkanBukti(t) {
+  document.getElementById("receipt").style.display = "block";
+
+  document.getElementById("detail").innerHTML = `
+    <p>Nama: ${escapeHTML(t.nama)}</p>
+    <p>Jenis: ${t.jenis}</p>
+    <p>Tanggal: ${escapeHTML(t.tanggal)}</p>
+    <p>Jumlah: <b>${rupiah(t.jumlah)}</b></p>
+    <p>Metode: ${escapeHTML(t.metode)}</p>
+    <p>Catatan: ${escapeHTML(t.catatan || "-")}</p>
+    <hr>
+    <h3>Saldo Akhir: ${rupiah(t.saldoAkhir)}</h3>
+  `;
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  })[c]);
+}
+
+function cetak() {
+  if (!transaksiTerakhir) return;
+
+  const t = transaksiTerakhir;
+  const jendela = window.open("", "_blank");
+
+  jendela.document.write(`
+    <html>
+    <head>
+      <title>Bukti Transaksi SakuKu</title>
+      <style>
+        body {font-family:Arial;padding:30px;color:#17345c}
+        .box {border:2px solid #1769e0;padding:25px;border-radius:15px}
+        h2 {color:#1769e0}
+        hr {border:1px dashed #aaa}
+      </style>
+    </head>
+    <body>
+      <div class="box">
+        <h2>SAKUKU</h2>
+        <h3>BUKTI TRANSAKSI</h3>
+        <h2>Transaksi Berhasil!</h2>
+        <hr>
+        <p>Nama: ${escapeHTML(t.nama)}</p>
+        <p>Jenis: ${t.jenis}</p>
+        <p>Tanggal: ${escapeHTML(t.tanggal)}</p>
+        <p>Jumlah: <b>${rupiah(t.jumlah)}</b></p>
+        <p>Metode: ${escapeHTML(t.metode)}</p>
+        <p>Catatan: ${escapeHTML(t.catatan || "-")}</p>
+        <hr>
+        <h3>Saldo Akhir: ${rupiah(t.saldoAkhir)}</h3>
+        <p>Terima kasih telah menggunakan SakuKu.</p>
+      </div>
+      <script>window.onload=()=>window.print();<\/script>
+    </body>
+    </html>
+  `);
+
+  jendela.document.close();
+}
+
+document.getElementById("tanggal").value =
+  new Date().toISOString().slice(0,10);
+
+tampilkan();
+</script>
+
+</body>
+</html>
